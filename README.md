@@ -2,6 +2,8 @@
 
 Go module providing low-level digital signature operations.
 
+The module requires Go 1.26.10 or later.
+
 While there are many standards for generating and verifying digital signatures, the core operations are virtually the same. This module implements the core functionality of digital signature generation / verifications in a framework agnostic way.
 
 # Features
