@@ -7,17 +7,6 @@ import (
 	"io"
 )
 
-func publicKeyPointer[T any](key any) (*T, bool) {
-	switch key := key.(type) {
-	case T:
-		return &key, true
-	case *T:
-		return key, true
-	default:
-		return nil, false
-	}
-}
-
 // cryptosign is a low-level function that signs a payload using a crypto.Signer.
 // If hash is crypto.Hash(0), the payload is signed directly without hashing.
 // Otherwise, the payload is hashed using the specified hash function before signing.
