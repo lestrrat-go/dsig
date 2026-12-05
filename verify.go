@@ -111,12 +111,8 @@ func dispatchRSAVerifyDigest(key any, info AlgorithmInfo, digest, signature []by
 
 	if cs, ok := key.(crypto.Signer); ok {
 		cpub := cs.Public()
-		switch cpub := cpub.(type) {
-		case rsa.PublicKey:
-			pubkey = &cpub
-		case *rsa.PublicKey:
-			pubkey = cpub
-		default:
+		pubkey, ok = publicKeyPointer[rsa.PublicKey](cpub)
+		if !ok {
 			return fmt.Errorf(`dsig.VerifyDigest: failed to retrieve rsa.PublicKey out of crypto.Signer %T`, key)
 		}
 	} else {
@@ -130,9 +126,6 @@ func dispatchRSAVerifyDigest(key any, info AlgorithmInfo, digest, signature []by
 	return VerifyRSADigest(pubkey, digest, signature, meta.Hash, meta.PSS)
 }
 
-// Note: the crypto.Signer → *ecdsa.PublicKey extraction below duplicates
-// logic in VerifyECDSACryptoSigner. We can't call that function because it
-// hashes the payload internally. If the extraction logic changes, update both.
 func dispatchECDSAVerifyDigest(key any, info AlgorithmInfo, digest, signature []byte) error {
 	pubkey, cs, isCryptoSigner, err := ecdsaGetVerifierKey(key)
 	if err != nil {
@@ -140,12 +133,9 @@ func dispatchECDSAVerifyDigest(key any, info AlgorithmInfo, digest, signature []
 	}
 	if isCryptoSigner {
 		cpub := cs.Public()
-		switch cpub := cpub.(type) {
-		case ecdsa.PublicKey:
-			pubkey = &cpub
-		case *ecdsa.PublicKey:
-			pubkey = cpub
-		default:
+		var ok bool
+		pubkey, ok = publicKeyPointer[ecdsa.PublicKey](cpub)
+		if !ok {
 			return fmt.Errorf(`dsig.VerifyDigest: expected *ecdsa.PublicKey from crypto.Signer, got %T`, cpub)
 		}
 	}
@@ -175,12 +165,8 @@ func dispatchRSAVerify(key any, info AlgorithmInfo, payload, signature []byte) e
 
 	if cs, ok := key.(crypto.Signer); ok {
 		cpub := cs.Public()
-		switch cpub := cpub.(type) {
-		case rsa.PublicKey:
-			pubkey = &cpub
-		case *rsa.PublicKey:
-			pubkey = cpub
-		default:
+		pubkey, ok = publicKeyPointer[rsa.PublicKey](cpub)
+		if !ok {
 			return fmt.Errorf(`dsig.Verify: failed to retrieve rsa.PublicKey out of crypto.Signer %T`, key)
 		}
 	} else {
