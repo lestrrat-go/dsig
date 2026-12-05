@@ -46,18 +46,18 @@ func TestVerificationSignerPublicKeys(t *testing.T) {
 				require.NoError(t, dsig.Verify(signer, tc.alg, message, sig))
 				require.NoError(t, dsig.VerifyDigest(signer, tc.alg, digest[:], sig))
 			}
-			require.Error(t, dsig.Verify(tc.value, tc.alg, message, sig))
-			require.Error(t, dsig.VerifyDigest(tc.value, tc.alg, digest[:], sig))
+			require.NoError(t, dsig.Verify(tc.value, tc.alg, message, sig))
+			require.NoError(t, dsig.VerifyDigest(tc.value, tc.alg, digest[:], sig))
 		})
 	}
 
 	bad := publicKeySigner{Signer: rsaKey, public: "wrong"}
 	require.EqualError(t, dsig.Verify(bad, dsig.RSAPKCS1v15WithSHA256, message, nil),
-		"dsig.Verify: failed to retrieve rsa.PublicKey out of crypto.Signer dsig_test.publicKeySigner")
+		"dsig.Verify: unexpected crypto.Signer.Public() type string")
 	require.EqualError(t, dsig.VerifyDigest(bad, dsig.RSAPKCS1v15WithSHA256, digest[:], nil),
-		"dsig.VerifyDigest: failed to retrieve rsa.PublicKey out of crypto.Signer dsig_test.publicKeySigner")
+		"dsig.VerifyDigest: unexpected crypto.Signer.Public() type string")
 	require.EqualError(t, dsig.Verify(bad, dsig.ECDSAWithP256AndSHA256, message, nil),
-		"dsig.VerifyECDSACryptoSigner: expected *ecdsa.PublicKey, got string")
+		"dsig.Verify: unexpected crypto.Signer.Public() type string")
 	require.EqualError(t, dsig.VerifyDigest(bad, dsig.ECDSAWithP256AndSHA256, digest[:], nil),
-		"dsig.VerifyDigest: expected *ecdsa.PublicKey from crypto.Signer, got string")
+		"dsig.VerifyDigest: unexpected crypto.Signer.Public() type string")
 }
