@@ -4,6 +4,7 @@ package dsig_test
 
 import (
 	"crypto"
+	"crypto/ed25519"
 	"crypto/mldsa"
 	"crypto/sha3"
 	"testing"
@@ -130,11 +131,11 @@ func TestMLDSAWrongKeyType(t *testing.T) {
 
 	_, err := dsig.Sign("not a key", dsig.MLDSA44, []byte("payload"), nil)
 	require.Error(t, err)
-	require.ErrorContains(t, err, "expected *mldsa.PrivateKey")
+	require.ErrorContains(t, err, "expected crypto.Signer")
 
 	err = dsig.Verify("not a key", dsig.MLDSA44, []byte("payload"), []byte("sig"))
 	require.Error(t, err)
-	require.ErrorContains(t, err, "expected *mldsa.PublicKey")
+	require.ErrorContains(t, err, "unexpected public key type")
 }
 
 // TestMLDSAParamSetMismatch covers a key whose parameter set disagrees with the
@@ -313,4 +314,55 @@ func TestMLDSADigestUnsupported(t *testing.T) {
 	require.Error(t, err)
 	require.ErrorContains(t, err, "ML-DSA does not support digest-based verification")
 	require.NotContains(t, err.Error(), "custom algorithms")
+}
+
+// mldsaCryptoSigner hides a key's concrete type behind crypto.Signer, the way a
+// key held in a KMS or HSM reaches dsig.
+type mldsaCryptoSigner struct {
+	crypto.Signer
+}
+
+// TestMLDSACryptoSigner covers a key that dsig can reach only through
+// crypto.Signer. Its parameter set comes from Public and is checked like a
+// *mldsa.PrivateKey's.
+func TestMLDSACryptoSigner(t *testing.T) {
+	t.Parallel()
+
+	sk, err := mldsa.GenerateKey(mldsa.MLDSA65())
+	require.NoError(t, err)
+	pk := sk.PublicKey()
+	signer := mldsaCryptoSigner{sk}
+
+	payload := []byte("signed through crypto.Signer")
+
+	t.Run("signs", func(t *testing.T) {
+		t.Parallel()
+		sig, err := dsig.Sign(signer, dsig.MLDSA65, payload, nil)
+		require.NoError(t, err)
+		require.NoError(t, dsig.Verify(pk, dsig.MLDSA65, payload, sig))
+	})
+
+	t.Run("context reaches the signer", func(t *testing.T) {
+		t.Parallel()
+		opts := &mldsa.Options{Context: "dsig-test-ctx"}
+		sig, err := dsig.SignWithOpts(signer, dsig.MLDSA65, payload, opts, nil)
+		require.NoError(t, err)
+		require.NoError(t, dsig.VerifyWithOpts(pk, dsig.MLDSA65, payload, sig, opts))
+	})
+
+	t.Run("parameter set mismatch", func(t *testing.T) {
+		t.Parallel()
+		_, err := dsig.Sign(signer, dsig.MLDSA44, payload, nil)
+		require.Error(t, err)
+		require.ErrorContains(t, err, "parameter set mismatch")
+	})
+
+	t.Run("a signer for another algorithm", func(t *testing.T) {
+		t.Parallel()
+		_, edKey, err := ed25519.GenerateKey(nil)
+		require.NoError(t, err)
+		_, err = dsig.Sign(edKey, dsig.MLDSA65, payload, nil)
+		require.Error(t, err)
+		require.ErrorContains(t, err, "expected crypto.Signer.Public() to return *mldsa.PublicKey")
+	})
 }
