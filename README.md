@@ -16,6 +16,10 @@ While there are many standards for generating and verifying digital signatures, 
 * Support for crypto.Signer interface
 * Custom algorithm registration via `Signer`/`Verifier` interfaces
 
+RSA, ECDSA, and EdDSA signing returns an error when a `crypto.Signer` reports
+a public key from a different algorithm family. RSA and ECDSA verification
+accept public key values as well as pointers.
+
 # SYNOPSIS
 
 <!-- INCLUDE(examples/dsig_readme_example_test.go) -->
