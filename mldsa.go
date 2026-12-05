@@ -104,37 +104,26 @@ func (a *mldsaAlgorithm) requireMLDSAParams(got mldsa.Parameters) error {
 // privateKey accepts any crypto.Signer whose public half is an ML-DSA key. That
 // covers *mldsa.PrivateKey and keys that never leave a KMS or HSM.
 func (a *mldsaAlgorithm) privateKey(key any) (crypto.Signer, error) {
-	sk, ok := key.(crypto.Signer)
-	if !ok {
-		return nil, fmt.Errorf(`expected *mldsa.PrivateKey or crypto.Signer, got %T`, key)
-	}
-	pub := sk.Public()
-	pk, ok := pub.(*mldsa.PublicKey)
-	if !ok {
-		return nil, fmt.Errorf(`expected crypto.Signer.Public() to return *mldsa.PublicKey, but got %T`, pub)
-	}
-	if err := a.requireMLDSAParams(pk.Parameters()); err != nil {
+	signer, pub, err := signerKey(key, exactPublicKey[*mldsa.PublicKey])
+	if err != nil {
 		return nil, err
 	}
-	return sk, nil
+	if err := a.requireMLDSAParams(pub.Parameters()); err != nil {
+		return nil, err
+	}
+	return signer, nil
 }
 
-// publicKey narrows the key types the verify surface accepts. A private key is
-// allowed so callers holding only one half do not have to unwrap it themselves.
+// publicKey accepts a public key or a signer exposing an ML-DSA public key.
 func (a *mldsaAlgorithm) publicKey(key any) (*mldsa.PublicKey, error) {
-	var pk *mldsa.PublicKey
-	switch k := key.(type) {
-	case *mldsa.PublicKey:
-		pk = k
-	case *mldsa.PrivateKey:
-		pk = k.PublicKey()
-	default:
-		return nil, fmt.Errorf(`expected *mldsa.PublicKey or *mldsa.PrivateKey, got %T`, key)
-	}
-	if err := a.requireMLDSAParams(pk.Parameters()); err != nil {
+	pub, err := verificationKey(key, exactPublicKey[*mldsa.PublicKey])
+	if err != nil {
 		return nil, err
 	}
-	return pk, nil
+	if err := a.requireMLDSAParams(pub.Parameters()); err != nil {
+		return nil, err
+	}
+	return pub, nil
 }
 
 // mldsaOptions narrows a crypto.SignerOpts to the concrete type crypto/mldsa
@@ -158,7 +147,7 @@ func (a *mldsaAlgorithm) Sign(key any, payload []byte, rr io.Reader) ([]byte, er
 	if err != nil {
 		return nil, fmt.Errorf(`dsig.Sign: %w`, err)
 	}
-	return SignCryptoSigner(sk, payload, crypto.Hash(0), nil, rr)
+	return SignCryptoSigner(sk, payload, crypto.Hash(0), &mldsa.Options{}, rr)
 }
 
 // SignWithOpts implements [SignerWithOpts], forwarding an *mldsa.Options
@@ -168,11 +157,11 @@ func (a *mldsaAlgorithm) SignWithOpts(key any, payload []byte, opts crypto.Signe
 	if err != nil {
 		return nil, fmt.Errorf(`dsig.SignWithOpts: %w`, err)
 	}
-	// Validated but deliberately not narrowed. The signer takes a
-	// crypto.SignerOpts, so converting to a typed nil here would hand
-	// it a non-nil interface holding a nil pointer.
 	if _, err := mldsaOptions(opts); err != nil {
 		return nil, fmt.Errorf(`dsig.SignWithOpts: %w`, err)
+	}
+	if opts == nil {
+		opts = &mldsa.Options{}
 	}
 	return SignCryptoSigner(sk, payload, crypto.Hash(0), opts, rr)
 }

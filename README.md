@@ -152,6 +152,9 @@ The three ML-DSA algorithms need Go 1.27 or later, which is when `crypto/mldsa`
 joins the standard library. On earlier toolchains the constants are not declared
 and the algorithms are not registered.
 
+ML-DSA signing and verification also accept a `crypto.Signer` whose public key
+is an ML-DSA key. Signing without options passes an empty `mldsa.Options` to it.
+
 Name the constant that matches the key you generated. A key knows its own
 parameter set, and naming a different one is an error, so a key cannot be used
 under a weaker set by accident:

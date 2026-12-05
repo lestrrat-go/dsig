@@ -131,11 +131,11 @@ func TestMLDSAWrongKeyType(t *testing.T) {
 
 	_, err := dsig.Sign("not a key", dsig.MLDSA44, []byte("payload"), nil)
 	require.Error(t, err)
-	require.ErrorContains(t, err, "expected *mldsa.PrivateKey")
+	require.ErrorContains(t, err, "expected crypto.Signer")
 
 	err = dsig.Verify("not a key", dsig.MLDSA44, []byte("payload"), []byte("sig"))
 	require.Error(t, err)
-	require.ErrorContains(t, err, "expected *mldsa.PublicKey")
+	require.ErrorContains(t, err, "unexpected public key type")
 }
 
 // TestMLDSAParamSetMismatch covers a key whose parameter set disagrees with the

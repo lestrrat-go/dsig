@@ -1,6 +1,10 @@
 Changes
 =======
 
+Unreleased
+  * Accept ML-DSA `crypto.Signer` implementations for signing and verification.
+    Signing without options passes an empty `mldsa.Options` to the signer.
+
 v1.4.0 20 Aug 2026
   * Add ML-DSA (FIPS 204) support: the `MLDSA44`, `MLDSA65`, and `MLDSA87`
     algorithms, the `SignMLDSA()` / `VerifyMLDSA()` primitives, and a new
