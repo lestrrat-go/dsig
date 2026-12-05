@@ -236,13 +236,9 @@ func VerifyECDSADigest(key *ecdsa.PublicKey, digest, signature []byte) error {
 // or other implementations of the crypto.Signer interface.
 // The payload parameter should be the pre-computed signing input (typically header.payload).
 func VerifyECDSACryptoSigner(signer crypto.Signer, payload, signature []byte, h crypto.Hash) error {
-	var pubkey *ecdsa.PublicKey
-	switch cpub := signer.Public(); cpub := cpub.(type) {
-	case ecdsa.PublicKey:
-		pubkey = &cpub
-	case *ecdsa.PublicKey:
-		pubkey = cpub
-	default:
+	cpub := signer.Public()
+	pubkey, ok := publicKeyPointer[ecdsa.PublicKey](cpub)
+	if !ok {
 		return fmt.Errorf(`dsig.VerifyECDSACryptoSigner: expected *ecdsa.PublicKey, got %T`, cpub)
 	}
 
