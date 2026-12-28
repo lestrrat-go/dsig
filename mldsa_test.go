@@ -240,6 +240,50 @@ func TestMLDSAOptions(t *testing.T) {
 	})
 }
 
+func TestSignMLDSAOptions(t *testing.T) {
+	sk, err := mldsa.GenerateKey(mldsa.MLDSA65())
+	require.NoError(t, err)
+	msg := []byte("direct signing options")
+	zeroHash := crypto.Hash(0)
+
+	for _, tc := range []struct {
+		name       string
+		opts       crypto.SignerOpts
+		verifyOpts *mldsa.Options
+	}{
+		{"nil", nil, nil},
+		{"zero hash", crypto.Hash(0), nil},
+		{"zero hash pointer", &zeroHash, nil},
+		{"context", &mldsa.Options{Context: "context"}, &mldsa.Options{Context: "context"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			sig, err := dsig.SignMLDSA(sk, msg, tc.opts)
+			require.NoError(t, err)
+			require.NoError(t, dsig.VerifyMLDSA(sk.PublicKey(), msg, sig, tc.verifyOpts))
+			if tc.verifyOpts != nil {
+				require.Error(t, dsig.VerifyMLDSA(sk.PublicKey(), msg, sig, nil))
+			}
+		})
+	}
+
+	t.Run("foreign options", func(t *testing.T) {
+		sig, err := dsig.SignMLDSA(sk, msg, &ed25519.Options{Context: "context"})
+		require.ErrorContains(t, err, "got *ed25519.Options")
+		require.Nil(t, sig)
+	})
+	t.Run("unsupported hash", func(t *testing.T) {
+		sig, err := dsig.SignMLDSA(sk, msg, crypto.SHA256)
+		require.Error(t, err)
+		require.Nil(t, sig)
+	})
+	t.Run("unsupported hash pointer", func(t *testing.T) {
+		hash := crypto.SHA256
+		sig, err := dsig.SignMLDSA(sk, msg, &hash)
+		require.Error(t, err)
+		require.Nil(t, sig)
+	})
+}
+
 // mldsaExternalMu derives the μ message representative that FIPS 204 computes
 // internally, so the test can hand a pre-hashed μ to the signer.
 //
@@ -284,6 +328,11 @@ func TestMLDSAExternalMu(t *testing.T) {
 
 	// Verified against the original message, with no opts.
 	require.NoError(t, dsig.VerifyMLDSA(pk, msg, sig, nil))
+
+	muHash := crypto.MLDSAMu
+	pointerSig, err := dsig.SignMLDSA(sk, mu, &muHash)
+	require.NoError(t, err)
+	require.NoError(t, dsig.VerifyMLDSA(pk, msg, pointerSig, nil))
 
 	// A signature over the message directly must also verify, so the two modes
 	// agree on what they are signing.
