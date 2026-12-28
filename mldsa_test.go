@@ -240,6 +240,42 @@ func TestMLDSAOptions(t *testing.T) {
 	})
 }
 
+func TestSignMLDSAOptions(t *testing.T) {
+	sk, err := mldsa.GenerateKey(mldsa.MLDSA65())
+	require.NoError(t, err)
+	msg := []byte("direct signing options")
+
+	for _, tc := range []struct {
+		name       string
+		opts       crypto.SignerOpts
+		verifyOpts *mldsa.Options
+	}{
+		{"nil", nil, nil},
+		{"zero hash", crypto.Hash(0), nil},
+		{"context", &mldsa.Options{Context: "context"}, &mldsa.Options{Context: "context"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			sig, err := dsig.SignMLDSA(sk, msg, tc.opts)
+			require.NoError(t, err)
+			require.NoError(t, dsig.VerifyMLDSA(sk.PublicKey(), msg, sig, tc.verifyOpts))
+			if tc.verifyOpts != nil {
+				require.Error(t, dsig.VerifyMLDSA(sk.PublicKey(), msg, sig, nil))
+			}
+		})
+	}
+
+	t.Run("foreign options", func(t *testing.T) {
+		sig, err := dsig.SignMLDSA(sk, msg, &ed25519.Options{Context: "context"})
+		require.ErrorContains(t, err, "got *ed25519.Options")
+		require.Nil(t, sig)
+	})
+	t.Run("unsupported hash", func(t *testing.T) {
+		sig, err := dsig.SignMLDSA(sk, msg, crypto.SHA256)
+		require.Error(t, err)
+		require.Nil(t, sig)
+	})
+}
+
 // mldsaExternalMu derives the μ message representative that FIPS 204 computes
 // internally, so the test can hand a pre-hashed μ to the signer.
 //
