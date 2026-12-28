@@ -1,6 +1,9 @@
 Changes
 =======
 
+v1.5.1 28 Dec 2026
+  * Reject unsupported ML-DSA signing option types. (#71)
+
 v1.5.0 5 Dec 2026
   * Accept ML-DSA `crypto.Signer` implementations for signing and verification.
     Signing without options passes an empty `mldsa.Options` to the signer.
