@@ -51,16 +51,16 @@ func init() {
 // μ, and it produces an ordinary signature; [VerifyMLDSA] checks it against the
 // original message, and the verify side needs no counterpart.
 //
-// opts must be nil, *[mldsa.Options], or [crypto.Hash]. Other option types
-// are rejected. crypto/mldsa rejects unsupported hash values.
+// opts must be nil, *[mldsa.Options], [crypto.Hash], or *[crypto.Hash]. Other
+// option types are rejected. crypto/mldsa rejects unsupported hash values.
 func SignMLDSA(key *mldsa.PrivateKey, payload []byte, opts crypto.SignerOpts) ([]byte, error) {
 	if key == nil {
 		return nil, fmt.Errorf(`dsig.SignMLDSA: key cannot be nil`)
 	}
 	switch opts.(type) {
-	case nil, *mldsa.Options, crypto.Hash:
+	case nil, *mldsa.Options, crypto.Hash, *crypto.Hash:
 	default:
-		return nil, fmt.Errorf(`dsig.SignMLDSA: expected *mldsa.Options or crypto.Hash, got %T`, opts)
+		return nil, fmt.Errorf(`dsig.SignMLDSA: expected *mldsa.Options, crypto.Hash, or *crypto.Hash, got %T`, opts)
 	}
 	// The io.Reader argument is ignored by crypto/mldsa; signing draws its own
 	// randomness. SignDeterministic is the variant that draws none.
